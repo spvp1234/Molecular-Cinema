@@ -4,6 +4,7 @@ __pycache__/
 .DS_Store
 output/
 *.mp4
+!results/examples/*.mp4
 *.pse
 *.npy
 temp_frame_*.png

@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.env
+.DS_Store
+output/
+*.mp4
+*.pse
+*.npy
+temp_frame_*.png

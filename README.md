@@ -1,62 +1,47 @@
-# Molecular Cinema — MD-to-Art & Cinematic Studio
+# Molecular Cinema
 
-Turn molecular dynamics simulations into abstract generative art and procedural 360-degree cinematic animations.
+A set of scripts that takes a short molecular-dynamics run and turns it into abstract stills or a looping camera animation. I wrote it while playing with the idea that a trajectory can be treated like a moving sculpture, not just a chart.
 
-> Private local import. This project is not published or linked from any public profile.
+This is not packaged as a library. It is three scripts, one settings file, and some shared helpers.
 
----
+## What is in here
 
-## 📁 Modular Architecture (Zero Duplicated Code)
+- `core.py` - shared pieces: PDB cleanup, Kabsch alignment, colors, and PyMOL scene setup.
+- `settings.py` - the knobs, split into simulation, visualization, and cinematic sections. `SETTINGS.md` walks through them.
+- `1_simulation.py` - runs OpenMM and saves checkpoints.
+- `2_visualization.py` - makes the still art and a PyMOL session.
+- `3_cinematic.py` - streams frames into an H.264 MP4.
+- `run_art_simulation.py` - a wrapper that forwards to section 1.
+- `results/examples/` - a few renders I kept.
 
+## Setup
+
+Python 3.10 or newer is fine. You need OpenMM, NumPy, imageio, and PyMOL importable from Python. `requirements.txt` covers the first three. PyMOL is usually easier through conda or the open-source wheel than through a plain pip install.
+
+## Running it
+
+Edit `settings.py` first. `PDB_ID` is either a four-character RCSB code or a path to a local PDB file. `CHAIN_ID` picks a chain; use `None` or `"ALL"` for every chain. Output goes to `output/<PDB_ID>/ALL/` or `output/<PDB_ID>/Chain_<ID>/`.
+
+Then, in order:
+
+```powershell
+python 1_simulation.py
+python 2_visualization.py
+python 3_cinematic.py
 ```
-Molecular-Cinema/
-├── core.py               # Shared engine: hardware detection, PDB cleaning, Kabsch alignment, colors, shaders
-├── settings.py           # Single config split into 3 sections: Simulation, Visualization, Cinematic
-│
-├── 1_simulation.py       # SECTION 1: OpenMM GPU/CPU simulation with backtracking checkpoints
-├── 2_visualization.py    # SECTION 2: Ethereal generative artwork (PNG & interactive PSE)
-├── 3_cinematic.py        # SECTION 3: 360° procedural animation MP4 video generator
-│
-├── SETTINGS.md           # Parameter documentation and aesthetic presets
-└── output/               # Hierarchical output folders
-    └── <PDB_ID>/
-        ├── ALL/          # When CHAIN_ID = None or "ALL"
-        └── Chain_<ID>/   # When CHAIN_ID = "A", "C", etc.
-```
 
----
+Section 1 writes a checkpoint after every snapshot. If a run dies, rerunning with the same `PDB_ID` and `CHAIN_ID` continues from the last saved step instead of starting over.
 
-## 🎬 How Each Section Works
+Unresolved loop stretches are stripped before the simulation. Without that, a few structures produced long straight beams sticking out of the protein and ruined the framing.
 
-### Section 1: `1_simulation.py` (Simulation)
-* **What it does**: Fetches the protein structure, removes heterogens, clears unresolved loop rods (preventing straight "beams"), runs the OpenMM simulation with **OpenCL GPU** acceleration (about 33x faster) or **multi-core CPU**, and aligns the trajectory with Kabsch SVD.
-* **Backtracking**: Saves incremental checkpoints after every snapshot. If interrupted (Ctrl+C, crash), re-running resumes from the exact snapshot it reached!
-* **Command**:
-  ```powershell
-  python 1_simulation.py
-  ```
+OpenCL GPU is used when OpenMM can see one; otherwise it falls back to CPU threads. I have stopped quoting a speedup number because it changes too much between machines.
 
-### Section 2: `2_visualization.py` (Still Art & PyMOL Session)
-* **What it does**: Takes the trajectory and builds the static/dynamic halo artwork.
-  * Central reference: Solid, vibrant anchor.
-  * Static regions: Rapid fading into ghostly mist.
-  * Dynamic regions: Luminous Aurora/Cyberpunk tones fading slowly.
-  * Shiny shaders: Sharp metallic/glass specular highlights and silky smooth ribbons.
-* **Outputs**: `<PDB>_<CHAIN>_art_render.png` and `<PDB>_<CHAIN>_art_evolution.pse`.
-* **Command**:
-  ```powershell
-  python 2_visualization.py
-  ```
+## About the outputs
 
-### Section 3: `3_cinematic.py` (360° Procedural Animation Video)
-* **What it does**: Produces a fluid **360° procedural animation MP4 video**:
-  * The camera rotates 360° around the protein at `degrees_per_second` (e.g. 30°/sec = 12s per turn).
-  * The animation steps through the simulation, showing only the central anchor and the active snapshot for `step_time` (e.g. 0.2s), while keeping inactive steps hidden (or showing faint ghost trails).
-* **Computer Safety & Performance**:
-  * Streams frames directly into H.264 MP4 without high memory usage.
-  * Uses OpenGL software rendering (`ray=0`) so a 12-second 360° video renders in about 15-25 seconds without overloading CPU or GPU.
-* **Outputs**: `<PDB>_<CHAIN>_360_cinematic.mp4`.
-* **Command**:
-  ```powershell
-  python 3_cinematic.py
-  ```
+The repo keeps only the curated files in `results/examples/`. The full `output/` folder is ignored on purpose. It fills up fast with trajectories, checkpoints, NumPy arrays, and PyMOL sessions. One 6N7H run left roughly 70 MB behind, and the `.pse` session alone was about 50 MB.
+
+The examples use public PDB entries: 1L2Y, 2AXG, and 6N7H chain C.
+
+## License
+
+MIT. Same as my other public repos.
